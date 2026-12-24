@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>鉄道旅プランナー</title>
-<meta name="claude:search" content="鉄道旅行向けのトラベルプランナー。駅やスポットを点、移動手段を色付きの線で結ぶ路線図風タイムライン。編集・統計・A4縦の出力・データ保存の4タブ構成で、出発時刻や滞在時間、Googleマップとの連携、関連リンクを管理する旅程表ツール。">
 <style>
 :root{--bg:#f3f4f2;--card:#fff;--tx:#1f2933;--sub:#7b8794;--bd:#e1e4e8;--ac:#2f6fb3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181c;--card:#1c2228;--tx:#e6eaee;--sub:#97a2ad;--bd:#2d353d}}
@@ -99,7 +98,7 @@ nav{overflow-x:auto}nav button{padding:9px 12px;white-space:nowrap}
 <section class="pane" id="pane-edit"><div id="plan"></div><div class="actions"><button class="pri" data-act="add">地点を追加</button></div></section>
 <section class="pane" id="pane-stats" hidden></section>
 <section class="pane" id="pane-out" hidden>
-<div class="noprint note">A4縦の旅程表です。PDFにするときは、このタブを開いたまま、画面右上付近のメニューの「Export → PDF」を使ってください。印刷用HTMLを保存して、ブラウザの印刷からPDFにすることもできます。<p><button data-act="savehtml" class="dl">印刷用HTMLを保存</button></p></div>
+<div class="noprint note">A4縦の旅程表です。下のボタンから印刷ダイアログを開き、送信先を「PDFに保存」にするとPDFになります（このタブの内容だけが出力されます）。<p><button class="pri" data-act="print">PDFで保存・印刷</button></p></div>
 <div class="sheet" id="sheet"></div>
 </section>
 <section class="pane" id="pane-data" hidden>
@@ -126,27 +125,27 @@ let S={title:'鉄道旅プラン',date:'',start:'08:00',stops:[
  mk('嵯峨嵐山駅',{stay:120,note:'トロッコ列車も検討'})]};
 try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&Array.isArray(o.stops)&&o.stops.length){S=o;S.stops=S.stops.map(s=>mk(s.name||'',s))}}}catch(e){}
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&\x3c>"]/g,c=>({'&':'&amp;','\x3c':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const toMin=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
-const fmt=m=>{const d=Math.floor(m/1440);m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)+(d?`<sup>+${d}</sup>`:'')};
+const fmt=m=>{const d=Math.floor(m/1440);m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)+(d?`\x3csup>+${d}\x3c/sup>`:'')};
 const hm=m=>{m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
-const ti=(m,i,f)=>`<label class="tt"><span>${f==='arr'?'着':'発'}</span><input type="time" class="ti" data-i="${i}" data-f="${f}" value="${hm(m)}"></label>${m>=1440?`<sup>+${Math.floor(m/1440)}日</sup>`:''}`;
+const ti=(m,i,f)=>`\x3clabel class="tt">\x3cspan>${f==='arr'?'着':'発'}\x3c/span>\x3cinput type="time" class="ti" data-i="${i}" data-f="${f}" value="${hm(m)}">\x3c/label>${m>=1440?`\x3csup>+${Math.floor(m/1440)}日\x3c/sup>`:''}`;
 const dur=m=>m>=60?`${Math.floor(m/60)}時間${m%60?m%60+'分':''}`:`${m}分`;
 const gm=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
 const lb=m=>m.d?`repeating-linear-gradient(${m.c} 0 6px,transparent 6px 11px)`:m.c;
 const M_=s=>MODES[s.mode]||MODES.rail;
-let tab='edit',open=new Set(),DL=null;
+let tab='edit',open=new Set();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function parseLinks(a){return (a||[]).filter(l=>l.url).map(l=>{let t=l.title;if(!t){try{t=new URL(l.url).hostname}catch(e){t='リンク'}}return{lb:t,u:l.url}})}
 const bad=new WeakMap();
-function linkEd(i,s){return`<div class="lk">${s.links.map((l,j)=>{const b=bad.has(l);return`<div class="lr"><input data-i="${i}" data-j="${j}" data-f="ltitle" value="${esc(l.title)}" placeholder="タイトル"><input data-i="${i}" data-j="${j}" data-f="lurl" class="${b?'er':''}" value="${esc(b?bad.get(l):l.url)}" placeholder="https://..."><button class="ic" data-act="ldel" data-i="${i}" data-j="${j}" title="削除">×</button>${b?'<div class="warn">URLを認識できません。http:// または https:// で始まるリンクを入力してください。</div>':''}</div>`}).join('')}<button class="ic" data-act="ladd" data-i="${i}">＋ リンクを追加</button></div>`}
-function fareHtml(C){const e=Object.entries(C.fby).filter(([,v])=>v>0);if(!e.length)return'';const mx=Math.max(...e.map(x=>x[1]));return`<h3>運賃の内訳</h3>`+e.map(([k,v])=>`<div class="hb"><span>${MODES[k].n}</span><div style="width:${v/mx*100}%;background:${MODES[k].c}"></div><span>${yen(v)}</span></div>`).join('')}
+function linkEd(i,s){return`\x3cdiv class="lk">${s.links.map((l,j)=>{const b=bad.has(l);return`\x3cdiv class="lr">\x3cinput data-i="${i}" data-j="${j}" data-f="ltitle" value="${esc(l.title)}" placeholder="タイトル">\x3cinput data-i="${i}" data-j="${j}" data-f="lurl" class="${b?'er':''}" value="${esc(b?bad.get(l):l.url)}" placeholder="https://...">\x3cbutton class="ic" data-act="ldel" data-i="${i}" data-j="${j}" title="削除">×\x3c/button>${b?'\x3cdiv class="warn">URLを認識できません。http:// または https:// で始まるリンクを入力してください。\x3c/div>':''}\x3c/div>`}).join('')}\x3cbutton class="ic" data-act="ladd" data-i="${i}">＋ リンクを追加\x3c/button>\x3c/div>`}
+function fareHtml(C){const e=Object.entries(C.fby).filter(([,v])=>v>0);if(!e.length)return'';const mx=Math.max(...e.map(x=>x[1]));return`\x3ch3>運賃の内訳\x3c/h3>`+e.map(([k,v])=>`\x3cdiv class="hb">\x3cspan>${MODES[k].n}\x3c/span>\x3cdiv style="width:${v/mx*100}%;background:${MODES[k].c}">\x3c/div>\x3cspan>${yen(v)}\x3c/span>\x3c/div>`).join('')}
 function calc(){
  const st=toMin(S.start)??480,n=S.stops.length;let t=st;
- S.stops.forEach((s,i)=>{s.arr=t;let d=t+(+s.stay||0);const fx=toMin(s.dep);if(fx!==null){d=fx;while(d<t)d+=1440}s.depT=d;s.sc=d-t;t=d;if(i<n-1)t+=+s.dur||0});
+ S.stops.forEach((s,i)=>{s.arr=t;let d=t+(+s.stay||0);const fx=toMin(s.dep);if(fx!==null){d=fx;while(t>d)d+=1440}s.depT=d;s.sc=d-t;t=d;if(n-1>i)t+=+s.dur||0});
  const by={},fby={};let move=0,stay=0,box=0,tr=0,fare=0;
- S.stops.forEach((s,i)=>{stay+=s.sc;if(i<n-1){const du=+s.dur||0;move+=du;by[s.mode]=(by[s.mode]||0)+du;const fr=+s.fare||0;fare+=fr;fby[s.mode]=(fby[s.mode]||0)+fr;if(RAILS.includes(s.mode)){box++;if(i>0&&RAILS.includes(S.stops[i-1].mode))tr++}}});
+ S.stops.forEach((s,i)=>{stay+=s.sc;if(n-1>i){const du=+s.dur||0;move+=du;by[s.mode]=(by[s.mode]||0)+du;const fr=+s.fare||0;fare+=fr;fby[s.mode]=(fby[s.mode]||0)+fr;if(RAILS.includes(s.mode)){box++;if(i>0&&RAILS.includes(S.stops[i-1].mode))tr++}}});
  return{st,end:t,total:t-st,move,stay,by,box,tr,fare,fby};
 }
 function rs(i,last){const s=S.stops[i],M=M_(s),P=i>0?M_(S.stops[i-1]):null;
@@ -155,22 +154,22 @@ function editHtml(){
  const n=S.stops.length;let h='';
  S.stops.forEach((s,i)=>{
   const last=i===n-1,M=M_(s),o=open.has(i),lk=parseLinks(s.links);
-  h+=`<div class="row stop"><div class="tm">${ti(s.arr,i,'arr')}${ti(s.depT,i,'depT')}</div>
-  <div class="rail" style="${rs(i,last)}"><i class="dot"></i></div>
-  <div class="card"><div class="nm"><input data-i="${i}" data-f="name" value="${esc(s.name)}" placeholder="駅名・スポット名">
-  <button class="ic" data-act="tog" data-i="${i}">${o?'閉じる':'詳細'}</button><button class="ic" data-act="up" data-i="${i}" title="上へ">↑</button><button class="ic" data-act="dn" data-i="${i}" title="下へ">↓</button><button class="ic" data-act="del" data-i="${i}" title="削除">×</button></div>
-  <div class="f"><label>滞在 <input type="number" min="0" step="5" data-i="${i}" data-f="stay" value="${+s.stay||0}"> 分</label>
-  ${s.dep?'<span>発車時刻を固定中（滞在欄を編集すると解除）</span>':''}${s.sc>0?`<span>滞在 ${dur(s.sc)}</span>`:''}</div>
-  ${o?`<textarea rows="2" data-i="${i}" data-f="note" placeholder="メモ（乗り換え・食事・見どころ）">${esc(s.note)}</textarea>${linkEd(i,s)}`:''}
-  <div class="chips">${s.name?`<a target="_blank" rel="noopener" href="${gm(s.name)}">Googleマップ ↗</a>`:''}${lk.map(l=>`<a target="_blank" rel="noopener" href="${esc(l.u)}">${esc(l.lb)}</a>`).join('')}</div></div></div>`;
+  h+=`\x3cdiv class="row stop">\x3cdiv class="tm">${ti(s.arr,i,'arr')}${ti(s.depT,i,'depT')}\x3c/div>
+  \x3cdiv class="rail" style="${rs(i,last)}">\x3ci class="dot">\x3c/i>\x3c/div>
+  \x3cdiv class="card">\x3cdiv class="nm">\x3cinput data-i="${i}" data-f="name" value="${esc(s.name)}" placeholder="駅名・スポット名">
+  \x3cbutton class="ic" data-act="tog" data-i="${i}">${o?'閉じる':'詳細'}\x3c/button>\x3cbutton class="ic" data-act="up" data-i="${i}" title="上へ">↑\x3c/button>\x3cbutton class="ic" data-act="dn" data-i="${i}" title="下へ">↓\x3c/button>\x3cbutton class="ic" data-act="del" data-i="${i}" title="削除">×\x3c/button>\x3c/div>
+  \x3cdiv class="f">\x3clabel>滞在 \x3cinput type="number" min="0" step="5" data-i="${i}" data-f="stay" value="${+s.stay||0}"> 分\x3c/label>
+  ${s.dep?'\x3cspan>発車時刻を固定中（滞在欄を編集すると解除）\x3c/span>':''}${s.sc>0?`\x3cspan>滞在 ${dur(s.sc)}\x3c/span>`:''}\x3c/div>
+  ${o?`\x3ctextarea rows="2" data-i="${i}" data-f="note" placeholder="メモ（乗り換え・食事・見どころ）">${esc(s.note)}\x3c/textarea>${linkEd(i,s)}`:''}
+  \x3cdiv class="chips">${s.name?`\x3ca target="_blank" rel="noopener" href="${gm(s.name)}">Googleマップ ↗\x3c/a>`:''}${lk.map(l=>`\x3ca target="_blank" rel="noopener" href="${esc(l.u)}">${esc(l.lb)}\x3c/a>`).join('')}\x3c/div>\x3c/div>\x3c/div>`;
   if(!last){const nx=S.stops[i+1];
    const ru=s.name&&nx.name?`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(s.name)}&destination=${encodeURIComponent(nx.name)}&travelmode=${M.t}`:'';
-   h+=`<div class="row seg"><div class="tm"></div><div class="rail" style="--dw:${M.w}px;--dn:${lb(M)}"></div>
-   <div class="card"><select data-i="${i}" data-f="mode" style="border-color:${M.c}">${Object.entries(MODES).map(([k,v])=>`<option value="${k}"${k===s.mode?' selected':''}>${v.n}</option>`).join('')}</select>
-   <input type="text" data-i="${i}" data-f="line" value="${esc(s.line)}" ${NOLINE.includes(s.mode)?'disabled placeholder="—"':`placeholder="${s.mode==='other'?'手段を記述（例：ロープウェイ）':'路線・列車名'}"`}>
-   <input type="number" min="0" step="5" data-i="${i}" data-f="dur" value="${+s.dur||0}">分
-   <input type="number" min="0" step="10" data-i="${i}" data-f="fare" value="${+s.fare||0}" title="運賃">円
-   ${ru?`<a href="${ru}" target="_blank" rel="noopener">この区間の経路 ↗</a>`:''}</div></div>`}
+   h+=`\x3cdiv class="row seg">\x3cdiv class="tm">\x3c/div>\x3cdiv class="rail" style="--dw:${M.w}px;--dn:${lb(M)}">\x3c/div>
+   \x3cdiv class="card">\x3cselect data-i="${i}" data-f="mode" style="border-color:${M.c}">${Object.entries(MODES).map(([k,v])=>`\x3coption value="${k}"${k===s.mode?' selected':''}>${v.n}\x3c/option>`).join('')}\x3c/select>
+   \x3cinput type="text" data-i="${i}" data-f="line" value="${esc(s.line)}" ${NOLINE.includes(s.mode)?'disabled placeholder="—"':`placeholder="${s.mode==='other'?'手段を記述（例：ロープウェイ）':'路線・列車名'}"`}>
+   \x3cinput type="number" min="0" step="5" data-i="${i}" data-f="dur" value="${+s.dur||0}">分
+   \x3cinput type="number" min="0" step="10" data-i="${i}" data-f="fare" value="${+s.fare||0}" title="運賃">円
+   ${ru?`\x3ca href="${ru}" target="_blank" rel="noopener">この区間の経路 ↗\x3c/a>`:''}\x3c/div>\x3c/div>`}
  });
  return h;
 }
@@ -180,22 +179,22 @@ function statsHtml(C){
  parts.push({l:'滞在・待ち',c:'#b9c2cb',v:C.stay});
  const kp=[['地点数',n],['全体',dur(C.total)],['移動',dur(C.move)],['滞在',dur(C.stay)],['乗車区間',C.box],['乗換',C.tr],['運賃合計',yen(C.fare)],['1乗車平均',C.box?yen(Math.round(C.fare/C.box)):'-']];
  const top=S.stops.map(s=>s).filter(s=>s.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,5),mx=top[0]?top[0].sc:1;
- let lg=-1,li=-1;S.stops.forEach((s,i)=>{if(i<n-1&&(+s.dur||0)>lg){lg=+s.dur||0;li=i}});
- return`<div class="kp">${kp.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>
- <h3>時間の配分</h3><div class="bar">${parts.map(p=>`<span style="width:${p.v/tot*100}%;background:${p.c}"></span>`).join('')}</div>
- <div class="lg">${parts.map(p=>`<i style="background:${p.c}"></i><span>${p.l}</span><b>${dur(p.v)}</b><em>${Math.round(p.v/tot*100)}%</em>`).join('')}</div>
- ${fareHtml(C)}<h3>滞在が長い地点</h3>${top.length?top.map(s=>`<div class="hb"><span>${esc(s.name||'(未入力)')}</span><div style="width:${s.sc/mx*100}%"></div><span>${dur(s.sc)}</span></div>`).join(''):'<p class="note">滞在時間が入力されていません。</p>'}
- <h3>最も長い移動</h3>${li>=0&&lg>0?`<p>${esc(S.stops[li].name)} → ${esc(S.stops[li+1].name)}　${MODES[S.stops[li].mode]?MODES[S.stops[li].mode].n:''} ${esc(S.stops[li].line)}　${dur(lg)}</p>`:'<p class="note">移動区間がありません。</p>'}
- <p class="note">乗換は、鉄道系の区間が地点をはさんで連続する回数です。</p>`;
+ let lg=-1,li=-1;S.stops.forEach((s,i)=>{if(n-1>i&&(+s.dur||0)>lg){lg=+s.dur||0;li=i}});
+ return`\x3cdiv class="kp">${kp.map(([a,b])=>`\x3cdiv>\x3csmall>${a}\x3c/small>\x3cb>${b}\x3c/b>\x3c/div>`).join('')}\x3c/div>
+ \x3ch3>時間の配分\x3c/h3>\x3cdiv class="bar">${parts.map(p=>`\x3cspan style="width:${p.v/tot*100}%;background:${p.c}">\x3c/span>`).join('')}\x3c/div>
+ \x3cdiv class="lg">${parts.map(p=>`\x3ci style="background:${p.c}">\x3c/i>\x3cspan>${p.l}\x3c/span>\x3cb>${dur(p.v)}\x3c/b>\x3cem>${Math.round(p.v/tot*100)}%\x3c/em>`).join('')}\x3c/div>
+ ${fareHtml(C)}\x3ch3>滞在が長い地点\x3c/h3>${top.length?top.map(s=>`\x3cdiv class="hb">\x3cspan>${esc(s.name||'(未入力)')}\x3c/span>\x3cdiv style="width:${s.sc/mx*100}%">\x3c/div>\x3cspan>${dur(s.sc)}\x3c/span>\x3c/div>`).join(''):'\x3cp class="note">滞在時間が入力されていません。\x3c/p>'}
+ \x3ch3>最も長い移動\x3c/h3>${li>=0&&lg>0?`\x3cp>${esc(S.stops[li].name)} → ${esc(S.stops[li+1].name)}　${MODES[S.stops[li].mode]?MODES[S.stops[li].mode].n:''} ${esc(S.stops[li].line)}　${dur(lg)}\x3c/p>`:'\x3cp class="note">移動区間がありません。\x3c/p>'}
+ \x3cp class="note">乗換は、鉄道系の区間が地点をはさんで連続する回数です。\x3c/p>`;
 }
 function sheetHtml(C){
  const n=S.stops.length;
- let h=`<h1>${esc(S.title)}</h1><div class="sm">${esc(S.date)}${S.date?'　':''}出発 ${fmt(C.st)}　到着 ${fmt(S.stops[n-1].arr)}　移動 ${dur(C.move)}　滞在 ${dur(C.stay)}${C.fare?'　運賃合計 '+yen(C.fare):''}</div>`;
+ let h=`\x3ch1>${esc(S.title)}\x3c/h1>\x3cdiv class="sm">${esc(S.date)}${S.date?'　':''}出発 ${fmt(C.st)}　到着 ${fmt(S.stops[n-1].arr)}　移動 ${dur(C.move)}　滞在 ${dur(C.stay)}${C.fare?'　運賃合計 '+yen(C.fare):''}\x3c/div>`;
  S.stops.forEach((s,i)=>{
   const last=i===n-1,lk=parseLinks(s.links);
-  h+=`<div class="row stop"><div class="tm"><b>${fmt(s.arr)}</b>${(!last||s.sc>0)?`<small>発 ${fmt(s.depT)}</small>`:''}</div><div class="rail" style="${rs(i,last)}"><i class="dot"></i></div>
-  <div class="card"><div class="nmr">${esc(s.name)}${s.sc>0?` <span class="nt">（滞在 ${dur(s.sc)}）</span>`:''}</div>${s.note?`<div class="nt">${esc(s.note)}</div>`:''}${lk.map(l=>`<div class="nt">${esc(l.lb)}　<span class="u">${esc(l.u)}</span></div>`).join('')}</div></div>`;
-  if(!last){const M=M_(s);h+=`<div class="row seg"><div class="tm"></div><div class="rail" style="--dw:${M.w}px;--dn:${lb(M)}"></div><div class="card sg">${s.mode==='other'?esc(s.line||M.n):M.n+(s.line?'　'+esc(s.line):'')}　${dur(+s.dur||0)}${+s.fare?'　'+yen(+s.fare):''}</div></div>`}
+  h+=`\x3cdiv class="row stop">\x3cdiv class="tm">\x3cb>${fmt(s.arr)}\x3c/b>${(!last||s.sc>0)?`\x3csmall>発 ${fmt(s.depT)}\x3c/small>`:''}\x3c/div>\x3cdiv class="rail" style="${rs(i,last)}">\x3ci class="dot">\x3c/i>\x3c/div>
+  \x3cdiv class="card">\x3cdiv class="nmr">${esc(s.name)}${s.sc>0?` \x3cspan class="nt">（滞在 ${dur(s.sc)}）\x3c/span>`:''}\x3c/div>${s.note?`\x3cdiv class="nt">${esc(s.note)}\x3c/div>`:''}${lk.map(l=>`\x3cdiv class="nt">${esc(l.lb)}　\x3cspan class="u">${esc(l.u)}\x3c/span>\x3c/div>`).join('')}\x3c/div>\x3c/div>`;
+  if(!last){const M=M_(s);h+=`\x3cdiv class="row seg">\x3cdiv class="tm">\x3c/div>\x3cdiv class="rail" style="--dw:${M.w}px;--dn:${lb(M)}">\x3c/div>\x3cdiv class="card sg">${s.mode==='other'?esc(s.line||M.n):M.n+(s.line?'　'+esc(s.line):'')}　${dur(+s.dur||0)}${+s.fare?'　'+yen(+s.fare):''}\x3c/div>\x3c/div>`}
  });
  return h;
 }
@@ -207,7 +206,7 @@ function render(){
  $('plan').innerHTML=editHtml();$('pane-stats').innerHTML=statsHtml(C);$('sheet').innerHTML=sheetHtml(C);
  ['edit','stats','out','data'].forEach(k=>{$('pane-'+k).hidden=k!==tab});
  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
- document.querySelectorAll('.dl').forEach(b=>b.disabled=!DL);
+ 
 }
 function setMsg(t){$('msg').textContent=t}
 document.addEventListener('change',e=>{
@@ -226,32 +225,31 @@ document.addEventListener('change',e=>{
  else if(f==='ltitle'){S.stops[+el.dataset.i].links[+el.dataset.j].title=el.value.trim()}
  else if(f==='lurl'){const l=S.stops[+el.dataset.i].links[+el.dataset.j],v=el.value.trim();
   if(!v){bad.delete(l);l.url=''}
-  else{const m=/https?:\/\/[^\s<>"'　]+/.exec(v);let ok=null;if(m){try{const u=new URL(m[0]);if(u.protocol==='http:'||u.protocol==='https:')ok=u.href}catch(e){}}
+  else{const m=/https?:\/\/[^\s\x3c>"'　]+/.exec(v);let ok=null;if(m){try{const u=new URL(m[0]);if(u.protocol==='http:'||u.protocol==='https:')ok=u.href}catch(e){}}
    if(ok){bad.delete(l);l.url=ok}else bad.set(l,v)}}
  else if(f){const q=S.stops[+el.dataset.i];q[f]=el.type==='number'?Math.max(0,+el.value||0):el.value;if(f==='stay')q.dep='';if(f==='mode'&&NOLINE.includes(q.mode))q.line=''}
  else return;
  save();render();
 });
-function saveFile(name,data){if(!DL)return;DL.save({filename:name,data}).then(()=>setMsg('保存しました。')).catch(err=>{if(err&&err.code!=='declined')setMsg('保存できませんでした: '+(err.message||err.code))})}
-const fname=ext=>(S.title||'plan').replace(/[\\\/:*?"<>|\s]+/g,'_')+ext;
+function saveFile(name,data,mime){try{const b=new Blob([data],{type:mime||'text/plain'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);setMsg('保存しました。')}catch(err){setMsg('保存できませんでした: '+err.message)}}
+const fname=ext=>(S.title||'plan').replace(/[\\\/:*?"\x3c>|\s]+/g,'_')+ext;
 document.addEventListener('click',e=>{
  const tb=e.target.closest('#tabs button');if(tb){tab=tb.dataset.tab;render();return}
  const b=e.target.closest('button[data-act]');if(!b)return;
  const a=b.dataset.act,i=+b.dataset.i,L=S.stops;
- if(a==='savejson'){saveFile(fname('.json'),JSON.stringify({title:S.title,date:S.date,start:S.start,stops:L.map(({name,stay,dep,note,links,mode,line,dur,fare})=>({name,stay,dep,note,links:links.filter(l=>l.url),mode,line,dur,fare}))},null,1));return}
- if(a==='savehtml'){const css=document.querySelector('style').textContent;saveFile(fname('.html'),'<!DOCTYPE html><html lang="ja" data-theme="light"><head><meta charset="utf-8"><title>'+esc(S.title)+'</title><style>'+css+'</style></head><body><main><div class="sheet">'+$('sheet').innerHTML+'</div></main></body></html>');return}
+ if(a==='savejson'){saveFile(fname('.json'),JSON.stringify({title:S.title,date:S.date,start:S.start,stops:L.map(({name,stay,dep,note,links,mode,line,dur,fare})=>({name,stay,dep,note,links:links.filter(l=>l.url),mode,line,dur,fare}))},null,1),'application/json');return}
+  if(a==='print'){window.print();return}
  if(a==='ladd')L[i].links.push({title:'',url:''});
  else if(a==='ldel')L[i].links.splice(+b.dataset.j,1);
  else if(a==='add')L.push(mk(''));
  else if(a==='tog'){open.has(i)?open.delete(i):open.add(i)}
  else if(a==='del'&&L.length>1){L.splice(i,1);open.clear()}
  else if(a==='up'&&i>0){[L[i-1],L[i]]=[L[i],L[i-1]];open.clear()}
- else if(a==='dn'&&i<L.length-1){[L[i+1],L[i]]=[L[i],L[i+1]];open.clear()}
+ else if(a==='dn'&&L.length-1>i){[L[i+1],L[i]]=[L[i],L[i+1]];open.clear()}
  else return;
  save();render();
 });
 render();
-try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{DL=d;render()}).catch(()=>{})}catch(e){}
 </script>
 </body>
 </html>
