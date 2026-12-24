@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>鉄道旅プランナー</title>
+<meta name="claude:search" content="鉄道旅行向けのトラベルプランナー。駅やスポットを点、移動手段を色付きの線で結ぶ路線図風タイムライン。編集・統計・A4縦の出力・データ保存の4タブ構成で、出発時刻や滞在時間、Googleマップとの連携、関連リンクを管理する旅程表ツール。">
+<style>
+:root{--bg:#f3f4f2;--card:#fff;--tx:#1f2933;--sub:#7b8794;--bd:#e1e4e8;--ac:#2f6fb3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181c;--card:#1c2228;--tx:#e6eaee;--sub:#97a2ad;--bd:#2d353d}}
+:root[data-theme="dark"]{--bg:#14181c;--card:#1c2228;--tx:#e6eaee;--sub:#97a2ad;--bd:#2d353d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:22px 14px 70px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:5px 8px;max-width:100%}
+textarea{width:100%;resize:vertical;margin-top:6px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--tx);border-color:var(--tx);color:var(--bg)}
+a{color:var(--ac)}
+header input.t{font-size:23px;font-weight:700;letter-spacing:.02em;border:0;background:transparent;width:100%;padding:2px 0}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;color:var(--sub);font-size:13px}
+.meta input{padding:2px 6px}
+nav{display:flex;gap:2px;margin:18px 0 20px;border-bottom:1px solid var(--bd);position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:9px 16px;color:var(--sub)}
+nav button.on{color:var(--tx);border-bottom-color:var(--tx);font-weight:700}
+.row{display:grid;grid-template-columns:112px 30px minmax(0,1fr);gap:0 4px}
+.row>*{min-width:0}
+.tm{text-align:right;padding-top:7px;font-variant-numeric:tabular-nums;line-height:1.3}
+.tt{display:flex;align-items:center;justify-content:flex-end;gap:4px;color:var(--sub);font-size:11px;margin-bottom:2px}
+input:disabled{opacity:.4;background:transparent}
+.ti{width:86px;padding:2px 3px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#plan .stop .tm{padding-top:2px}#plan .seg .tm{padding-top:0}
+.tm b{font-size:16px;display:block}.tm small{color:var(--sub);font-size:12px}
+.tm sup{font-size:9px;color:#c2453d}
+.rail{position:relative;min-height:26px}
+.rail::before,.rail::after{content:"";position:absolute;left:50%;transform:translateX(-50%)}
+.stop .rail::before{top:0;height:20px;width:var(--uw,0);background:var(--up,none)}
+.stop .rail::after{top:20px;bottom:0;width:var(--dw,0);background:var(--dn,none)}
+.seg .rail::after{top:0;bottom:0;width:var(--dw);background:var(--dn)}
+.dot{position:absolute;left:50%;top:8px;width:18px;height:18px;border-radius:50%;background:var(--card);border:4px solid var(--dc,var(--ac));transform:translateX(-50%);z-index:2}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;margin:1px 0 3px}
+.nm{display:flex;gap:5px;align-items:center}
+.nm input{flex:1;font-weight:700;font-size:15px;min-width:0;border-color:transparent;padding-left:0}
+.nm input:focus{border-color:var(--bd);padding-left:8px}
+.ic{padding:1px 7px;font-size:12px;color:var(--sub)}
+.f{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 2px;align-items:center;color:var(--sub);font-size:12px}
+.f input[type=number]{width:62px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chips a{font-size:12px;text-decoration:none;border:1px solid var(--bd);border-radius:12px;padding:0 9px;color:var(--ac)}
+.seg .card{background:transparent;border:0;padding:2px 0;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--sub)}
+.seg .card input[type=text]{width:120px}.seg .card input[type=number]{width:58px}
+.seg .rail{min-height:56px}
+.actions{margin:16px 0 0 90px}
+.seg .card input[data-f=fare]{width:76px}
+.lr{display:grid;grid-template-columns:110px 1fr auto;gap:6px;margin-top:6px}.lr input{min-width:0}
+.er{border-color:#c2453d}.warn{grid-column:1/-1;color:#c2453d;font-size:12px}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kp div{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
+.kp small{display:block;color:var(--sub);font-size:12px}.kp b{font-size:19px;font-weight:600}
+h3{font-size:13px;color:var(--sub);font-weight:600;margin:26px 0 10px;letter-spacing:.06em}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--bd)}
+.lg{display:grid;grid-template-columns:12px 1fr auto auto;gap:4px 10px;align-items:center;margin-top:12px}
+.lg i{width:10px;height:10px;border-radius:50%}.lg em{font-style:normal;color:var(--sub);font-size:12px}
+.hb{display:grid;grid-template-columns:110px 1fr 64px;gap:10px;align-items:center;margin:6px 0;font-size:13px}
+.hb div{height:8px;border-radius:4px;background:var(--ac)}
+.note{color:var(--sub);font-size:13px}
+.sheet{--tx:#1f2933;--sub:#6b7885;--bd:#dde3e9;--card:#fff;background:#fff;color:#1f2933;max-width:794px;margin:12px auto 0;padding:34px 38px;border:1px solid var(--bd);font-size:12px}
+.sheet h1{font-size:21px;margin:0 0 2px}
+.sheet .sm{color:var(--sub);margin-bottom:18px;border-bottom:1px solid var(--bd);padding-bottom:10px}
+.sheet .row{break-inside:avoid;grid-template-columns:48px 26px 1fr}
+.sheet .tm b{font-size:13px}.sheet .card{border:0;padding:3px 0;margin:0;background:none}
+.sheet .nmr{font-weight:700;font-size:13px}.sheet .nt{color:var(--sub);white-space:pre-wrap}.sheet .u{color:#2f6fb3;word-break:break-all}
+.sheet .seg .rail{min-height:40px}.sheet .sg{color:var(--sub);padding:12px 0 0}
+@page{size:A4 portrait;margin:14mm}
+@media print{.pane,nav,header,.noprint{display:none!important}#pane-out{display:block!important}body{background:#fff}main{padding:0;max-width:none}.sheet{border:0;padding:0;margin:0;max-width:none}}
+@media(max-width:480px){
+main{padding:16px 10px 60px}
+.kp{grid-template-columns:repeat(2,minmax(0,1fr))}.actions{margin-left:0}
+.sheet{padding:20px 12px;overflow-wrap:anywhere}
+.row{grid-template-columns:102px 22px minmax(0,1fr);gap:0 2px}
+.ti{width:76px;padding:2px 1px;text-align:center}
+.ti::-webkit-calendar-picker-indicator{display:none}
+.nm{flex-wrap:wrap}.nm input{flex:1 1 100%}
+.lr{grid-template-columns:84px minmax(0,1fr) auto}
+.hb{grid-template-columns:80px minmax(0,1fr) 60px}
+nav{overflow-x:auto}nav button{padding:9px 12px;white-space:nowrap}
+.seg .card input[type=text]{width:100%;flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<input class="t" id="title" aria-label="旅のタイトル">
+<div class="meta"><label>日付 <input type="date" id="date"></label><label>出発 <input type="time" id="start"></label><span id="hd"></span></div>
+</header>
+<nav id="tabs"><button data-tab="edit" class="on">編集</button><button data-tab="stats">統計</button><button data-tab="out">出力</button><button data-tab="data">データ</button></nav>
+<section class="pane" id="pane-edit"><div id="plan"></div><div class="actions"><button class="pri" data-act="add">地点を追加</button></div></section>
+<section class="pane" id="pane-stats" hidden></section>
+<section class="pane" id="pane-out" hidden>
+<div class="noprint note">A4縦の旅程表です。PDFにするときは、このタブを開いたまま、画面右上付近のメニューの「Export → PDF」を使ってください。印刷用HTMLを保存して、ブラウザの印刷からPDFにすることもできます。<p><button data-act="savehtml" class="dl">印刷用HTMLを保存</button></p></div>
+<div class="sheet" id="sheet"></div>
+</section>
+<section class="pane" id="pane-data" hidden>
+<h3 style="margin-top:0">ファイルに保存</h3>
+<p class="note">現在のプランをJSONファイルとして保存します。別の端末への移行やバックアップに使えます。</p>
+<button data-act="savejson" class="dl">JSONファイルを保存</button>
+<h3>ファイルから読み込み</h3>
+<p class="note">保存したJSONファイルを選ぶと、現在のプランを置き換えます。</p>
+<input type="file" id="file" accept=".json,application/json">
+<p class="note" id="msg"></p>
+</section>
+</main>
+<script>
+const MODES={rail:{n:'鉄道',c:'#2f6fb3',w:5,t:'transit'},shin:{n:'新幹線',c:'#1b8a6b',w:8,t:'transit'},exp:{n:'特急',c:'#c2453d',w:5,t:'transit'},sub:{n:'地下鉄',c:'#7a4fa0',w:5,t:'transit'},bus:{n:'バス',c:'#d19a1c',w:5,t:'transit'},walk:{n:'徒歩',c:'#8a96a3',w:4,t:'walking',d:1},bike:{n:'自転車',c:'#3a9d5d',w:4,t:'bicycling'},ship:{n:'船',c:'#2b8fc4',w:4,t:'transit',d:1},air:{n:'飛行機',c:'#5766b8',w:4,t:'transit',d:1},car:{n:'車',c:'#7a5a46',w:5,t:'driving'},taxi:{n:'タクシー',c:'#d9822b',w:5,t:'driving'},other:{n:'その他',c:'#4f9aa8',w:4,t:'transit',d:1}};
+const RAILS=['rail','shin','exp','sub'],NOLINE=['walk','bike'],KEY='rail-planner-v1';
+const yen=n=>(+n||0).toLocaleString('ja-JP')+'円';
+function parseOld(t){return String(t||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=/(https?:\/\/\S+)/.exec(l);return m?{title:l.replace(m[1],'').trim(),url:m[1]}:null}).filter(Boolean)}
+const normLinks=v=>Array.isArray(v)?v.map(l=>({title:String(l&&l.title||''),url:String(l&&l.url||'')})):parseOld(v);
+const mk=(name,o)=>{const s=Object.assign({name,stay:0,dep:'',note:'',links:[],mode:'rail',line:'',dur:0,fare:0},o||{});s.links=normLinks(s.links);return s};
+let S={title:'鉄道旅プラン',date:'',start:'08:00',stops:[
+ mk('横浜駅',{line:'JR東海道線',dur:30}),
+ mk('東京駅',{stay:20,mode:'shin',line:'のぞみ',dur:135,links:'時刻表 https://www.jreast.co.jp/'}),
+ mk('京都駅',{stay:60,line:'嵯峨野線',dur:17,note:'駅ビルで昼食'}),
+ mk('嵯峨嵐山駅',{stay:120,note:'トロッコ列車も検討'})]};
+try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&Array.isArray(o.stops)&&o.stops.length){S=o;S.stops=S.stops.map(s=>mk(s.name||'',s))}}}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const toMin=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
+const fmt=m=>{const d=Math.floor(m/1440);m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)+(d?`<sup>+${d}</sup>`:'')};
+const hm=m=>{m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
+const ti=(m,i,f)=>`<label class="tt"><span>${f==='arr'?'着':'発'}</span><input type="time" class="ti" data-i="${i}" data-f="${f}" value="${hm(m)}"></label>${m>=1440?`<sup>+${Math.floor(m/1440)}日</sup>`:''}`;
+const dur=m=>m>=60?`${Math.floor(m/60)}時間${m%60?m%60+'分':''}`:`${m}分`;
+const gm=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+const lb=m=>m.d?`repeating-linear-gradient(${m.c} 0 6px,transparent 6px 11px)`:m.c;
+const M_=s=>MODES[s.mode]||MODES.rail;
+let tab='edit',open=new Set(),DL=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function parseLinks(a){return (a||[]).filter(l=>l.url).map(l=>{let t=l.title;if(!t){try{t=new URL(l.url).hostname}catch(e){t='リンク'}}return{lb:t,u:l.url}})}
+const bad=new WeakMap();
+function linkEd(i,s){return`<div class="lk">${s.links.map((l,j)=>{const b=bad.has(l);return`<div class="lr"><input data-i="${i}" data-j="${j}" data-f="ltitle" value="${esc(l.title)}" placeholder="タイトル"><input data-i="${i}" data-j="${j}" data-f="lurl" class="${b?'er':''}" value="${esc(b?bad.get(l):l.url)}" placeholder="https://..."><button class="ic" data-act="ldel" data-i="${i}" data-j="${j}" title="削除">×</button>${b?'<div class="warn">URLを認識できません。http:// または https:// で始まるリンクを入力してください。</div>':''}</div>`}).join('')}<button class="ic" data-act="ladd" data-i="${i}">＋ リンクを追加</button></div>`}
+function fareHtml(C){const e=Object.entries(C.fby).filter(([,v])=>v>0);if(!e.length)return'';const mx=Math.max(...e.map(x=>x[1]));return`<h3>運賃の内訳</h3>`+e.map(([k,v])=>`<div class="hb"><span>${MODES[k].n}</span><div style="width:${v/mx*100}%;background:${MODES[k].c}"></div><span>${yen(v)}</span></div>`).join('')}
+function calc(){
+ const st=toMin(S.start)??480,n=S.stops.length;let t=st;
+ S.stops.forEach((s,i)=>{s.arr=t;let d=t+(+s.stay||0);const fx=toMin(s.dep);if(fx!==null){d=fx;while(d<t)d+=1440}s.depT=d;s.sc=d-t;t=d;if(i<n-1)t+=+s.dur||0});
+ const by={},fby={};let move=0,stay=0,box=0,tr=0,fare=0;
+ S.stops.forEach((s,i)=>{stay+=s.sc;if(i<n-1){const du=+s.dur||0;move+=du;by[s.mode]=(by[s.mode]||0)+du;const fr=+s.fare||0;fare+=fr;fby[s.mode]=(fby[s.mode]||0)+fr;if(RAILS.includes(s.mode)){box++;if(i>0&&RAILS.includes(S.stops[i-1].mode))tr++}}});
+ return{st,end:t,total:t-st,move,stay,by,box,tr,fare,fby};
+}
+function rs(i,last){const s=S.stops[i],M=M_(s),P=i>0?M_(S.stops[i-1]):null;
+ return`--uw:${P?P.w:0}px;--up:${P?lb(P):'none'};--dw:${last?0:M.w}px;--dn:${last?'none':lb(M)};--dc:${last?(P?P.c:M.c):M.c}`}
+function editHtml(){
+ const n=S.stops.length;let h='';
+ S.stops.forEach((s,i)=>{
+  const last=i===n-1,M=M_(s),o=open.has(i),lk=parseLinks(s.links);
+  h+=`<div class="row stop"><div class="tm">${ti(s.arr,i,'arr')}${ti(s.depT,i,'depT')}</div>
+  <div class="rail" style="${rs(i,last)}"><i class="dot"></i></div>
+  <div class="card"><div class="nm"><input data-i="${i}" data-f="name" value="${esc(s.name)}" placeholder="駅名・スポット名">
+  <button class="ic" data-act="tog" data-i="${i}">${o?'閉じる':'詳細'}</button><button class="ic" data-act="up" data-i="${i}" title="上へ">↑</button><button class="ic" data-act="dn" data-i="${i}" title="下へ">↓</button><button class="ic" data-act="del" data-i="${i}" title="削除">×</button></div>
+  <div class="f"><label>滞在 <input type="number" min="0" step="5" data-i="${i}" data-f="stay" value="${+s.stay||0}"> 分</label>
+  ${s.dep?'<span>発車時刻を固定中（滞在欄を編集すると解除）</span>':''}${s.sc>0?`<span>滞在 ${dur(s.sc)}</span>`:''}</div>
+  ${o?`<textarea rows="2" data-i="${i}" data-f="note" placeholder="メモ（乗り換え・食事・見どころ）">${esc(s.note)}</textarea>${linkEd(i,s)}`:''}
+  <div class="chips">${s.name?`<a target="_blank" rel="noopener" href="${gm(s.name)}">Googleマップ ↗</a>`:''}${lk.map(l=>`<a target="_blank" rel="noopener" href="${esc(l.u)}">${esc(l.lb)}</a>`).join('')}</div></div></div>`;
+  if(!last){const nx=S.stops[i+1];
+   const ru=s.name&&nx.name?`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(s.name)}&destination=${encodeURIComponent(nx.name)}&travelmode=${M.t}`:'';
+   h+=`<div class="row seg"><div class="tm"></div><div class="rail" style="--dw:${M.w}px;--dn:${lb(M)}"></div>
+   <div class="card"><select data-i="${i}" data-f="mode" style="border-color:${M.c}">${Object.entries(MODES).map(([k,v])=>`<option value="${k}"${k===s.mode?' selected':''}>${v.n}</option>`).join('')}</select>
+   <input type="text" data-i="${i}" data-f="line" value="${esc(s.line)}" ${NOLINE.includes(s.mode)?'disabled placeholder="—"':`placeholder="${s.mode==='other'?'手段を記述（例：ロープウェイ）':'路線・列車名'}"`}>
+   <input type="number" min="0" step="5" data-i="${i}" data-f="dur" value="${+s.dur||0}">分
+   <input type="number" min="0" step="10" data-i="${i}" data-f="fare" value="${+s.fare||0}" title="運賃">円
+   ${ru?`<a href="${ru}" target="_blank" rel="noopener">この区間の経路 ↗</a>`:''}</div></div>`}
+ });
+ return h;
+}
+function statsHtml(C){
+ const n=S.stops.length,tot=C.total||1;
+ const parts=Object.entries(C.by).filter(([,v])=>v>0).map(([k,v])=>({l:MODES[k].n,c:MODES[k].c,v}));
+ parts.push({l:'滞在・待ち',c:'#b9c2cb',v:C.stay});
+ const kp=[['地点数',n],['全体',dur(C.total)],['移動',dur(C.move)],['滞在',dur(C.stay)],['乗車区間',C.box],['乗換',C.tr],['運賃合計',yen(C.fare)],['1乗車平均',C.box?yen(Math.round(C.fare/C.box)):'-']];
+ const top=S.stops.map(s=>s).filter(s=>s.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,5),mx=top[0]?top[0].sc:1;
+ let lg=-1,li=-1;S.stops.forEach((s,i)=>{if(i<n-1&&(+s.dur||0)>lg){lg=+s.dur||0;li=i}});
+ return`<div class="kp">${kp.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>
+ <h3>時間の配分</h3><div class="bar">${parts.map(p=>`<span style="width:${p.v/tot*100}%;background:${p.c}"></span>`).join('')}</div>
+ <div class="lg">${parts.map(p=>`<i style="background:${p.c}"></i><span>${p.l}</span><b>${dur(p.v)}</b><em>${Math.round(p.v/tot*100)}%</em>`).join('')}</div>
+ ${fareHtml(C)}<h3>滞在が長い地点</h3>${top.length?top.map(s=>`<div class="hb"><span>${esc(s.name||'(未入力)')}</span><div style="width:${s.sc/mx*100}%"></div><span>${dur(s.sc)}</span></div>`).join(''):'<p class="note">滞在時間が入力されていません。</p>'}
+ <h3>最も長い移動</h3>${li>=0&&lg>0?`<p>${esc(S.stops[li].name)} → ${esc(S.stops[li+1].name)}　${MODES[S.stops[li].mode]?MODES[S.stops[li].mode].n:''} ${esc(S.stops[li].line)}　${dur(lg)}</p>`:'<p class="note">移動区間がありません。</p>'}
+ <p class="note">乗換は、鉄道系の区間が地点をはさんで連続する回数です。</p>`;
+}
+function sheetHtml(C){
+ const n=S.stops.length;
+ let h=`<h1>${esc(S.title)}</h1><div class="sm">${esc(S.date)}${S.date?'　':''}出発 ${fmt(C.st)}　到着 ${fmt(S.stops[n-1].arr)}　移動 ${dur(C.move)}　滞在 ${dur(C.stay)}${C.fare?'　運賃合計 '+yen(C.fare):''}</div>`;
+ S.stops.forEach((s,i)=>{
+  const last=i===n-1,lk=parseLinks(s.links);
+  h+=`<div class="row stop"><div class="tm"><b>${fmt(s.arr)}</b>${(!last||s.sc>0)?`<small>発 ${fmt(s.depT)}</small>`:''}</div><div class="rail" style="${rs(i,last)}"><i class="dot"></i></div>
+  <div class="card"><div class="nmr">${esc(s.name)}${s.sc>0?` <span class="nt">（滞在 ${dur(s.sc)}）</span>`:''}</div>${s.note?`<div class="nt">${esc(s.note)}</div>`:''}${lk.map(l=>`<div class="nt">${esc(l.lb)}　<span class="u">${esc(l.u)}</span></div>`).join('')}</div></div>`;
+  if(!last){const M=M_(s);h+=`<div class="row seg"><div class="tm"></div><div class="rail" style="--dw:${M.w}px;--dn:${lb(M)}"></div><div class="card sg">${s.mode==='other'?esc(s.line||M.n):M.n+(s.line?'　'+esc(s.line):'')}　${dur(+s.dur||0)}${+s.fare?'　'+yen(+s.fare):''}</div></div>`}
+ });
+ return h;
+}
+function render(){
+ $('title').value=S.title;$('date').value=S.date;$('start').value=S.start;
+ const C=calc();
+ $('hd').textContent=`${S.stops.length}地点 ・ 全体 ${dur(C.total)}`;
+ const act=document.activeElement;
+ $('plan').innerHTML=editHtml();$('pane-stats').innerHTML=statsHtml(C);$('sheet').innerHTML=sheetHtml(C);
+ ['edit','stats','out','data'].forEach(k=>{$('pane-'+k).hidden=k!==tab});
+ document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+ document.querySelectorAll('.dl').forEach(b=>b.disabled=!DL);
+}
+function setMsg(t){$('msg').textContent=t}
+document.addEventListener('change',e=>{
+ const el=e.target,f=el.dataset.f;
+ if(el.id==='file'){const fl=el.files[0];if(!fl)return;const r=new FileReader();
+  r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||!Array.isArray(o.stops)||!o.stops.length)throw new Error('プランのデータが見つかりません');
+   S={title:o.title||'無題',date:o.date||'',start:o.start||'08:00',stops:o.stops.map(s=>mk(s.name||'',s))};open.clear();save();render();setMsg('「'+S.title+'」を読み込みました。')}catch(err){setMsg('読み込めませんでした: '+err.message)}};
+  r.onerror=()=>setMsg('ファイルを読み込めませんでした。');r.readAsText(fl);el.value='';return}
+ if(el.id==='title')S.title=el.value;
+ else if(el.id==='date')S.date=el.value;
+ else if(el.id==='start')S.start=el.value||'08:00';
+ else if(f==='arr'||f==='depT'){const i=+el.dataset.i,v=toMin(el.value);
+  if(v!==null){if(f==='depT')S.stops[i].dep=el.value;
+   else if(i===0)S.start=el.value;
+   else{const p=S.stops[i-1];p.dur=(((v-p.depT)%1440)+1440)%1440}}}
+ else if(f==='ltitle'){S.stops[+el.dataset.i].links[+el.dataset.j].title=el.value.trim()}
+ else if(f==='lurl'){const l=S.stops[+el.dataset.i].links[+el.dataset.j],v=el.value.trim();
+  if(!v){bad.delete(l);l.url=''}
+  else{const m=/https?:\/\/[^\s<>"'　]+/.exec(v);let ok=null;if(m){try{const u=new URL(m[0]);if(u.protocol==='http:'||u.protocol==='https:')ok=u.href}catch(e){}}
+   if(ok){bad.delete(l);l.url=ok}else bad.set(l,v)}}
+ else if(f){const q=S.stops[+el.dataset.i];q[f]=el.type==='number'?Math.max(0,+el.value||0):el.value;if(f==='stay')q.dep='';if(f==='mode'&&NOLINE.includes(q.mode))q.line=''}
+ else return;
+ save();render();
+});
+function saveFile(name,data){if(!DL)return;DL.save({filename:name,data}).then(()=>setMsg('保存しました。')).catch(err=>{if(err&&err.code!=='declined')setMsg('保存できませんでした: '+(err.message||err.code))})}
+const fname=ext=>(S.title||'plan').replace(/[\\\/:*?"<>|\s]+/g,'_')+ext;
+document.addEventListener('click',e=>{
+ const tb=e.target.closest('#tabs button');if(tb){tab=tb.dataset.tab;render();return}
+ const b=e.target.closest('button[data-act]');if(!b)return;
+ const a=b.dataset.act,i=+b.dataset.i,L=S.stops;
+ if(a==='savejson'){saveFile(fname('.json'),JSON.stringify({title:S.title,date:S.date,start:S.start,stops:L.map(({name,stay,dep,note,links,mode,line,dur,fare})=>({name,stay,dep,note,links:links.filter(l=>l.url),mode,line,dur,fare}))},null,1));return}
+ if(a==='savehtml'){const css=document.querySelector('style').textContent;saveFile(fname('.html'),'<!DOCTYPE html><html lang="ja" data-theme="light"><head><meta charset="utf-8"><title>'+esc(S.title)+'</title><style>'+css+'</style></head><body><main><div class="sheet">'+$('sheet').innerHTML+'</div></main></body></html>');return}
+ if(a==='ladd')L[i].links.push({title:'',url:''});
+ else if(a==='ldel')L[i].links.splice(+b.dataset.j,1);
+ else if(a==='add')L.push(mk(''));
+ else if(a==='tog'){open.has(i)?open.delete(i):open.add(i)}
+ else if(a==='del'&&L.length>1){L.splice(i,1);open.clear()}
+ else if(a==='up'&&i>0){[L[i-1],L[i]]=[L[i],L[i-1]];open.clear()}
+ else if(a==='dn'&&i<L.length-1){[L[i+1],L[i]]=[L[i],L[i+1]];open.clear()}
+ else return;
+ save();render();
+});
+render();
+try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{DL=d;render()}).catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
