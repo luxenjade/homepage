@@ -163,7 +163,7 @@ const NT=i=>S.stops[i].mode==='walk'||S.stops[i-1].mode==='walk';
 const PID=s=>S.passes.some(p=>p.id===s.pass)?s.pass:'';
 function calc(){
  const st=toMin(S.start)??480,n=S.stops.length;let t=st;
- S.stops.forEach((s,i)=>{if(i>0&&NT(i))s.thru=false});
+ S.stops.forEach((s,i)=>{if(s.mode==='walk'){s.fare=0;s.pass=''}if(i>0&&NT(i))s.thru=false});
  S.stops.forEach((s,i)=>{s.arr=t;let d=t+(+s.stay||0);const fx=toMin(s.dep);if(fx!==null){d=fx;while(t>d)d+=1440}s.depT=d;s.sc=d-t;t=d;if(n-1>i)t+=+s.dur||0});
  const by={},fby={};let move=0,stay=0,box=0,tr=0,fare=0,tk=0,sfT=0,cov={},cn={},vc=0;
  S.stops.forEach((s,i)=>{stay+=s.sc;vc+=cost(s);if(n-1>i){const du=+s.dur||0;move+=du;by[s.mode]=(by[s.mode]||0)+du;const raw=(i>0&&s.thru)?0:(+s.fare||0),pid=PID(s),fr=pid?0:raw;if(pid){cov[pid]=(cov[pid]||0)+raw;cn[pid]=(cn[pid]||0)+1}fare+=fr;if(fr>0)tk++;const sf=s.mode==='exp'?(+s.sfare||0):0;sfT+=sf;fare+=sf;if(sf>0)fby._sf=(fby._sf||0)+sf;fby[s.mode]=(fby[s.mode]||0)+fr;if(RAILS.includes(s.mode)){box++;if(i>0&&RAILS.includes(S.stops[i-1].mode))tr++}}});
@@ -191,10 +191,10 @@ function editHtml(){
    \x3cdiv class="card">\x3cselect data-i="${i}" data-f="mode" style="border-color:${M.c}">${Object.entries(MODES).map(([k,v])=>`\x3coption value="${k}"${k===s.mode?' selected':''}>${v.n}\x3c/option>`).join('')}\x3c/select>
    \x3cinput type="text" data-i="${i}" data-f="line" value="${esc(s.line)}" ${NOLINE.includes(s.mode)?'disabled placeholder="—"':`placeholder="${s.mode==='other'?'手段を記述（例：ロープウェイ）':'路線・列車名'}"`}>
    \x3cinput type="number" min="0" step="5" data-i="${i}" data-f="dur" value="${+s.dur||0}">分
-   \x3cinput type="number" min="0" step="10" data-i="${i}" data-f="fare" value="${(i>0&&s.thru)?'':(+s.fare||0)}" title="運賃"${(i>0&&s.thru)?' disabled placeholder="通し"':''}>円
+   ${s.mode==='walk'?'':`\x3cinput type="number" min="0" step="10" data-i="${i}" data-f="fare" value="${(i>0&&s.thru)?'':(+s.fare||0)}" title="運賃"${(i>0&&s.thru)?' disabled placeholder="通し"':''}>円`}
    ${s.mode==='exp'?`＋特急料金 \x3cinput type="number" min="0" step="10" data-i="${i}" data-f="sfare" value="${+s.sfare||0}">円`:''}
-   ${i>0?`\x3clabel class="th"${NT(i)?' title="徒歩の区間は通し運賃の対象外です"':''}>\x3cinput type="checkbox" data-i="${i}" data-f="thru"${s.thru?' checked':''}${NT(i)?' disabled':''}> 前の区間と通し運賃\x3c/label>`:''}
-   ${S.passes.length?`\x3cselect data-i="${i}" data-f="pass" title="フリーパス">\x3coption value="">パスなし\x3c/option>${S.passes.map(p=>`\x3coption value="${esc(p.id)}"${s.pass===p.id?' selected':''}>${esc(p.name||'(名称未入力)')}\x3c/option>`).join('')}\x3c/select>${PID(s)?'\x3cspan>運賃欄は比較用で合計に含まれません\x3c/span>':''}`:''}
+   ${(i>0&&s.mode!=='walk')?`\x3clabel class="th"${NT(i)?' title="徒歩の区間は通し運賃の対象外です"':''}>\x3cinput type="checkbox" data-i="${i}" data-f="thru"${s.thru?' checked':''}${NT(i)?' disabled':''}> 前の区間と通し運賃\x3c/label>`:''}
+   ${(S.passes.length&&s.mode!=='walk')?`\x3cselect data-i="${i}" data-f="pass" title="フリーパス">\x3coption value="">パスなし\x3c/option>${S.passes.map(p=>`\x3coption value="${esc(p.id)}"${s.pass===p.id?' selected':''}>${esc(p.name||'(名称未入力)')}\x3c/option>`).join('')}\x3c/select>${PID(s)?'\x3cspan>運賃欄は比較用で合計に含まれません\x3c/span>':''}`:''}
    ${ru?`\x3ca href="${ru}" target="_blank" rel="noopener">この区間の経路 ↗\x3c/a>`:''}\x3c/div>\x3c/div>`}
  });
  return h;
