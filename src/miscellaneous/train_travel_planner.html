@@ -53,7 +53,7 @@ input:disabled{opacity:.4;background:transparent}
 .seg .card input[type=text]{width:120px}.seg .card input[type=number]{width:58px}
 .seg .rail{min-height:56px}
 .actions{margin:16px 0 0 90px}
-.seg .card input[data-f=fare]{width:76px}
+.seg .card input[data-f=fare],.seg .card input[data-f=sfare]{width:76px}
 .lr{display:grid;grid-template-columns:110px 1fr auto;gap:6px;margin-top:6px}.lr input{min-width:0}
 .er{border-color:#c2453d}.warn{grid-column:1/-1;color:#c2453d;font-size:12px}
 .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
@@ -119,7 +119,7 @@ const RAILS=['rail','shin','exp','sub'],NOLINE=['walk','bike'],KEY='rail-planner
 const yen=n=>(+n||0).toLocaleString('ja-JP')+'円';
 function parseOld(t){return String(t||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=/(https?:\/\/\S+)/.exec(l);return m?{title:l.replace(m[1],'').trim(),url:m[1]}:null}).filter(Boolean)}
 const normLinks=v=>Array.isArray(v)?v.map(l=>({title:String(l&&l.title||''),url:String(l&&l.url||'')})):parseOld(v);
-const mk=(name,o)=>{const s=Object.assign({name,stay:0,dep:'',note:'',links:[],mode:'rail',line:'',dur:0,fare:0,thru:false},o||{});s.links=normLinks(s.links);return s};
+const mk=(name,o)=>{const s=Object.assign({name,stay:0,dep:'',note:'',links:[],mode:'rail',line:'',dur:0,fare:0,thru:false,sfare:0},o||{});s.links=normLinks(s.links);return s};
 let S={title:'鉄道旅プラン',date:'',start:'08:00',stops:[
  mk('横浜駅',{line:'JR東海道線',dur:30}),
  mk('東京駅',{stay:20,mode:'shin',line:'のぞみ',dur:135,links:'時刻表 https://www.jreast.co.jp/'}),
@@ -142,13 +142,13 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 function parseLinks(a){return (a||[]).filter(l=>l.url).map(l=>{let t=l.title;if(!t){try{t=new URL(l.url).hostname}catch(e){t='リンク'}}return{lb:t,u:l.url}})}
 const bad=new WeakMap();
 function linkEd(i,s){return`\x3cdiv class="lk">${s.links.map((l,j)=>{const b=bad.has(l);return`\x3cdiv class="lr">\x3cinput data-i="${i}" data-j="${j}" data-f="ltitle" value="${esc(l.title)}" placeholder="タイトル">\x3cinput data-i="${i}" data-j="${j}" data-f="lurl" class="${b?'er':''}" value="${esc(b?bad.get(l):l.url)}" placeholder="https://...">\x3cbutton class="ic" data-act="ldel" data-i="${i}" data-j="${j}" title="削除">×\x3c/button>${b?'\x3cdiv class="warn">URLを認識できません。http:// または https:// で始まるリンクを入力してください。\x3c/div>':''}\x3c/div>`}).join('')}\x3cbutton class="ic" data-act="ladd" data-i="${i}">＋ リンクを追加\x3c/button>\x3c/div>`}
-function fareHtml(C){const e=Object.entries(C.fby).filter(([,v])=>v>0);if(!e.length)return'';const mx=Math.max(...e.map(x=>x[1]));return`\x3ch3>運賃の内訳\x3c/h3>`+e.map(([k,v])=>`\x3cdiv class="hb">\x3cspan>${MODES[k].n}\x3c/span>\x3cdiv style="width:${v/mx*100}%;background:${MODES[k].c}">\x3c/div>\x3cspan>${yen(v)}\x3c/span>\x3c/div>`).join('')}
+function fareHtml(C){const e=Object.entries(C.fby).filter(([,v])=>v>0);if(!e.length)return'';const mx=Math.max(...e.map(x=>x[1]));return`\x3ch3>運賃の内訳\x3c/h3>`+e.map(([k,v])=>`\x3cdiv class="hb">\x3cspan>${k==='_sf'?'特急料金':MODES[k].n}\x3c/span>\x3cdiv style="width:${v/mx*100}%;background:${(MODES[k]||MODES.exp).c}">\x3c/div>\x3cspan>${yen(v)}\x3c/span>\x3c/div>`).join('')}
 function calc(){
  const st=toMin(S.start)??480,n=S.stops.length;let t=st;
  S.stops.forEach((s,i)=>{s.arr=t;let d=t+(+s.stay||0);const fx=toMin(s.dep);if(fx!==null){d=fx;while(t>d)d+=1440}s.depT=d;s.sc=d-t;t=d;if(n-1>i)t+=+s.dur||0});
- const by={},fby={};let move=0,stay=0,box=0,tr=0,fare=0,tk=0;
- S.stops.forEach((s,i)=>{stay+=s.sc;if(n-1>i){const du=+s.dur||0;move+=du;by[s.mode]=(by[s.mode]||0)+du;const fr=(i>0&&s.thru)?0:(+s.fare||0);fare+=fr;if(fr>0)tk++;fby[s.mode]=(fby[s.mode]||0)+fr;if(RAILS.includes(s.mode)){box++;if(i>0&&RAILS.includes(S.stops[i-1].mode))tr++}}});
- return{st,end:t,total:t-st,move,stay,by,box,tr,fare,fby,tk};
+ const by={},fby={};let move=0,stay=0,box=0,tr=0,fare=0,tk=0,sfT=0;
+ S.stops.forEach((s,i)=>{stay+=s.sc;if(n-1>i){const du=+s.dur||0;move+=du;by[s.mode]=(by[s.mode]||0)+du;const fr=(i>0&&s.thru)?0:(+s.fare||0);fare+=fr;if(fr>0)tk++;const sf=s.mode==='exp'?(+s.sfare||0):0;sfT+=sf;fare+=sf;if(sf>0)fby._sf=(fby._sf||0)+sf;fby[s.mode]=(fby[s.mode]||0)+fr;if(RAILS.includes(s.mode)){box++;if(i>0&&RAILS.includes(S.stops[i-1].mode))tr++}}});
+ return{st,end:t,total:t-st,move,stay,by,box,tr,fare,fby,tk,sf:sfT};
 }
 function rs(i,last){const s=S.stops[i],M=M_(s),P=i>0?M_(S.stops[i-1]):null;
  return`--uw:${P?P.w:0}px;--up:${P?lb(P):'none'};--dw:${last?0:M.w}px;--dn:${last?'none':lb(M)};--dc:${last?(P?P.c:M.c):M.c}`}
@@ -171,6 +171,7 @@ function editHtml(){
    \x3cinput type="text" data-i="${i}" data-f="line" value="${esc(s.line)}" ${NOLINE.includes(s.mode)?'disabled placeholder="—"':`placeholder="${s.mode==='other'?'手段を記述（例：ロープウェイ）':'路線・列車名'}"`}>
    \x3cinput type="number" min="0" step="5" data-i="${i}" data-f="dur" value="${+s.dur||0}">分
    \x3cinput type="number" min="0" step="10" data-i="${i}" data-f="fare" value="${(i>0&&s.thru)?'':(+s.fare||0)}" title="運賃"${(i>0&&s.thru)?' disabled placeholder="通し"':''}>円
+   ${s.mode==='exp'?`＋特急料金 \x3cinput type="number" min="0" step="10" data-i="${i}" data-f="sfare" value="${+s.sfare||0}">円`:''}
    ${i>0?`\x3clabel class="th">\x3cinput type="checkbox" data-i="${i}" data-f="thru"${s.thru?' checked':''}> 前の区間と通し運賃\x3c/label>`:''}
    ${ru?`\x3ca href="${ru}" target="_blank" rel="noopener">この区間の経路 ↗\x3c/a>`:''}\x3c/div>\x3c/div>`}
  });
@@ -180,7 +181,7 @@ function statsHtml(C){
  const n=S.stops.length,tot=C.total||1;
  const parts=Object.entries(C.by).filter(([,v])=>v>0).map(([k,v])=>({l:MODES[k].n,c:MODES[k].c,v}));
  parts.push({l:'滞在・待ち',c:'#b9c2cb',v:C.stay});
- const kp=[['地点数',n],['全体',dur(C.total)],['移動',dur(C.move)],['滞在',dur(C.stay)],['乗車区間',C.box],['乗換',C.tr],['運賃合計',yen(C.fare)],['1回あたり平均',C.tk?yen(Math.round(C.fare/C.tk)):'-']];
+ const kp=[['地点数',n],['全体',dur(C.total)],['移動',dur(C.move)],['滞在',dur(C.stay)],['乗車区間',C.box],['乗換',C.tr],['運賃合計',yen(C.fare)],['1回あたり平均',C.tk?yen(Math.round((C.fare-C.sf)/C.tk)):'-']].concat(C.sf?[['うち特急料金',yen(C.sf)]]:[]);
  const top=S.stops.map(s=>s).filter(s=>s.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,5),mx=top[0]?top[0].sc:1;
  let lg=-1,li=-1;S.stops.forEach((s,i)=>{if(n-1>i&&(+s.dur||0)>lg){lg=+s.dur||0;li=i}});
  return`\x3cdiv class="kp">${kp.map(([a,b])=>`\x3cdiv>\x3csmall>${a}\x3c/small>\x3cb>${b}\x3c/b>\x3c/div>`).join('')}\x3c/div>
@@ -188,7 +189,7 @@ function statsHtml(C){
  \x3cdiv class="lg">${parts.map(p=>`\x3ci style="background:${p.c}">\x3c/i>\x3cspan>${p.l}\x3c/span>\x3cb>${dur(p.v)}\x3c/b>\x3cem>${Math.round(p.v/tot*100)}%\x3c/em>`).join('')}\x3c/div>
  ${fareHtml(C)}\x3ch3>滞在が長い地点\x3c/h3>${top.length?top.map(s=>`\x3cdiv class="hb">\x3cspan>${esc(s.name||'(未入力)')}\x3c/span>\x3cdiv style="width:${s.sc/mx*100}%">\x3c/div>\x3cspan>${dur(s.sc)}\x3c/span>\x3c/div>`).join(''):'\x3cp class="note">滞在時間が入力されていません。\x3c/p>'}
  \x3ch3>最も長い移動\x3c/h3>${li>=0&&lg>0?`\x3cp>${esc(S.stops[li].name)} → ${esc(S.stops[li+1].name)}　${MODES[S.stops[li].mode]?MODES[S.stops[li].mode].n:''} ${esc(S.stops[li].line)}　${dur(lg)}\x3c/p>`:'\x3cp class="note">移動区間がありません。\x3c/p>'}
- \x3cp class="note">乗換は、鉄道系の区間が地点をはさんで連続する回数です。\x3c/p>`;
+ \x3cp class="note">乗換は、鉄道系の区間が地点をはさんで連続する回数です。1回あたり平均は、特急料金を除いた運賃で計算します。\x3c/p>`;
 }
 function sheetHtml(C){
  const n=S.stops.length;
@@ -197,7 +198,7 @@ function sheetHtml(C){
   const last=i===n-1,lk=parseLinks(s.links);
   h+=`\x3cdiv class="row stop">\x3cdiv class="tm">\x3cb>${fmt(s.arr)}\x3c/b>${(!last||s.sc>0)?`\x3csmall>発 ${fmt(s.depT)}\x3c/small>`:''}\x3c/div>\x3cdiv class="rail" style="${rs(i,last)}">\x3ci class="dot${(!last&&i>0&&s.thru)?' th':''}">\x3c/i>\x3c/div>
   \x3cdiv class="card">\x3cdiv class="nmr">${esc(s.name)}${s.sc>0?` \x3cspan class="nt">（滞在 ${dur(s.sc)}）\x3c/span>`:''}\x3c/div>${s.note?`\x3cdiv class="nt">${esc(s.note)}\x3c/div>`:''}${lk.map(l=>`\x3cdiv class="nt">${esc(l.lb)}　\x3cspan class="u">${esc(l.u)}\x3c/span>\x3c/div>`).join('')}\x3c/div>\x3c/div>`;
-  if(!last){const M=M_(s);h+=`\x3cdiv class="row seg">\x3cdiv class="tm">\x3c/div>\x3cdiv class="rail" style="--dw:${M.w}px;--dn:${lb(M)}">\x3c/div>\x3cdiv class="card sg">${s.mode==='other'?esc(s.line||M.n):M.n+(s.line?'　'+esc(s.line):'')}　${dur(+s.dur||0)}${(i>0&&s.thru)?'':(+s.fare?'　'+yen(+s.fare)+(n-1>i+1&&S.stops[i+1].thru?'（以降の通し区間を含む）':''):'')}\x3c/div>\x3c/div>`}
+  if(!last){const M=M_(s);h+=`\x3cdiv class="row seg">\x3cdiv class="tm">\x3c/div>\x3cdiv class="rail" style="--dw:${M.w}px;--dn:${lb(M)}">\x3c/div>\x3cdiv class="card sg">${s.mode==='other'?esc(s.line||M.n):M.n+(s.line?'　'+esc(s.line):'')}　${dur(+s.dur||0)}${(i>0&&s.thru)?'':(+s.fare?'　'+yen(+s.fare)+(n-1>i+1&&S.stops[i+1].thru?'（以降の通し区間を含む）':''):'')}${s.mode==='exp'&&+s.sfare?'　特急料金 '+yen(+s.sfare):''}\x3c/div>\x3c/div>`}
  });
  return h;
 }
@@ -230,7 +231,7 @@ document.addEventListener('change',e=>{
   if(!v){bad.delete(l);l.url=''}
   else{const m=/https?:\/\/[^\s\x3c>"'　]+/.exec(v);let ok=null;if(m){try{const u=new URL(m[0]);if(u.protocol==='http:'||u.protocol==='https:')ok=u.href}catch(e){}}
    if(ok){bad.delete(l);l.url=ok}else bad.set(l,v)}}
- else if(f){const q=S.stops[+el.dataset.i];q[f]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,+el.value||0):el.value;if(f==='stay')q.dep='';if(f==='thru'&&q.thru)q.fare=0;if(f==='mode'&&NOLINE.includes(q.mode))q.line=''}
+ else if(f){const q=S.stops[+el.dataset.i];q[f]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(0,+el.value||0):el.value;if(f==='stay')q.dep='';if(f==='thru'&&q.thru)q.fare=0;if(f==='mode'&&NOLINE.includes(q.mode))q.line='';if(f==='mode'&&q.mode!=='exp')q.sfare=0}
  else return;
  save();render();
 });
@@ -240,7 +241,7 @@ document.addEventListener('click',e=>{
  const tb=e.target.closest('#tabs button');if(tb){tab=tb.dataset.tab;render();return}
  const b=e.target.closest('button[data-act]');if(!b)return;
  const a=b.dataset.act,i=+b.dataset.i,L=S.stops;
- if(a==='savejson'){saveFile(fname('.json'),JSON.stringify({title:S.title,date:S.date,start:S.start,stops:L.map(({name,stay,dep,note,links,mode,line,dur,fare,thru})=>({name,stay,dep,note,links:links.filter(l=>l.url),mode,line,dur,fare,thru}))},null,1),'application/json');return}
+ if(a==='savejson'){saveFile(fname('.json'),JSON.stringify({title:S.title,date:S.date,start:S.start,stops:L.map(({name,stay,dep,note,links,mode,line,dur,fare,thru,sfare})=>({name,stay,dep,note,links:links.filter(l=>l.url),mode,line,dur,fare,thru,sfare}))},null,1),'application/json');return}
   if(a==='print'){window.print();return}
  if(a==='ladd')L[i].links.push({title:'',url:''});
  else if(a==='ldel')L[i].links.splice(+b.dataset.j,1);
