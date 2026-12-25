@@ -38,6 +38,7 @@ input:disabled{opacity:.4;background:transparent}
 .stop .rail::before{top:0;height:20px;width:var(--uw,0);background:var(--up,none)}
 .stop .rail::after{top:20px;bottom:0;width:var(--dw,0);background:var(--dn,none)}
 .seg .rail::after{top:0;bottom:0;width:var(--dw);background:var(--dn)}
+.dot.th{background:var(--dc,var(--ac))}
 .dot{position:absolute;left:50%;top:8px;width:18px;height:18px;border-radius:50%;background:var(--card);border:4px solid var(--dc,var(--ac));transform:translateX(-50%);z-index:2}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;margin:1px 0 3px}
 .nm{display:flex;gap:5px;align-items:center}
@@ -73,7 +74,7 @@ h3{font-size:13px;color:var(--sub);font-weight:600;margin:26px 0 10px;letter-spa
 .sheet .nmr{font-weight:700;font-size:13px}.sheet .nt{color:var(--sub);white-space:pre-wrap}.sheet .u{color:#2f6fb3;word-break:break-all}
 .sheet .seg .rail{min-height:40px}.sheet .sg{color:var(--sub);padding:12px 0 0}
 @page{size:A4 portrait;margin:14mm}
-@media print{.pane,nav,header,.noprint{display:none!important}#pane-out{display:block!important}body{background:#fff}main{padding:0;max-width:none}.sheet{border:0;padding:0;margin:0;max-width:none}}
+@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pane,nav,header,.noprint{display:none!important}#pane-out{display:block!important}body{background:#fff}main{padding:0;max-width:none}.sheet{border:0;padding:0;margin:0;max-width:none}}
 @media(max-width:480px){
 main{padding:16px 10px 60px}
 .kp{grid-template-columns:repeat(2,minmax(0,1fr))}.actions{margin-left:0}
@@ -156,7 +157,7 @@ function editHtml(){
  S.stops.forEach((s,i)=>{
   const last=i===n-1,M=M_(s),o=open.has(i),lk=parseLinks(s.links);
   h+=`\x3cdiv class="row stop">\x3cdiv class="tm">${ti(s.arr,i,'arr')}${ti(s.depT,i,'depT')}\x3c/div>
-  \x3cdiv class="rail" style="${rs(i,last)}">\x3ci class="dot">\x3c/i>\x3c/div>
+  \x3cdiv class="rail" style="${rs(i,last)}">\x3ci class="dot${(!last&&i>0&&s.thru)?' th':''}">\x3c/i>\x3c/div>
   \x3cdiv class="card">\x3cdiv class="nm">\x3cinput data-i="${i}" data-f="name" value="${esc(s.name)}" placeholder="駅名・スポット名">
   \x3cbutton class="ic" data-act="tog" data-i="${i}">${o?'閉じる':'詳細'}\x3c/button>\x3cbutton class="ic" data-act="up" data-i="${i}" title="上へ">↑\x3c/button>\x3cbutton class="ic" data-act="dn" data-i="${i}" title="下へ">↓\x3c/button>\x3cbutton class="ic" data-act="del" data-i="${i}" title="削除">×\x3c/button>\x3c/div>
   \x3cdiv class="f">\x3clabel>滞在 \x3cinput type="number" min="0" step="5" data-i="${i}" data-f="stay" value="${+s.stay||0}"> 分\x3c/label>
@@ -194,9 +195,9 @@ function sheetHtml(C){
  let h=`\x3ch1>${esc(S.title)}\x3c/h1>\x3cdiv class="sm">${esc(S.date)}${S.date?'　':''}出発 ${fmt(C.st)}　到着 ${fmt(S.stops[n-1].arr)}　移動 ${dur(C.move)}　滞在 ${dur(C.stay)}${C.fare?'　運賃合計 '+yen(C.fare):''}\x3c/div>`;
  S.stops.forEach((s,i)=>{
   const last=i===n-1,lk=parseLinks(s.links);
-  h+=`\x3cdiv class="row stop">\x3cdiv class="tm">\x3cb>${fmt(s.arr)}\x3c/b>${(!last||s.sc>0)?`\x3csmall>発 ${fmt(s.depT)}\x3c/small>`:''}\x3c/div>\x3cdiv class="rail" style="${rs(i,last)}">\x3ci class="dot">\x3c/i>\x3c/div>
+  h+=`\x3cdiv class="row stop">\x3cdiv class="tm">\x3cb>${fmt(s.arr)}\x3c/b>${(!last||s.sc>0)?`\x3csmall>発 ${fmt(s.depT)}\x3c/small>`:''}\x3c/div>\x3cdiv class="rail" style="${rs(i,last)}">\x3ci class="dot${(!last&&i>0&&s.thru)?' th':''}">\x3c/i>\x3c/div>
   \x3cdiv class="card">\x3cdiv class="nmr">${esc(s.name)}${s.sc>0?` \x3cspan class="nt">（滞在 ${dur(s.sc)}）\x3c/span>`:''}\x3c/div>${s.note?`\x3cdiv class="nt">${esc(s.note)}\x3c/div>`:''}${lk.map(l=>`\x3cdiv class="nt">${esc(l.lb)}　\x3cspan class="u">${esc(l.u)}\x3c/span>\x3c/div>`).join('')}\x3c/div>\x3c/div>`;
-  if(!last){const M=M_(s);h+=`\x3cdiv class="row seg">\x3cdiv class="tm">\x3c/div>\x3cdiv class="rail" style="--dw:${M.w}px;--dn:${lb(M)}">\x3c/div>\x3cdiv class="card sg">${s.mode==='other'?esc(s.line||M.n):M.n+(s.line?'　'+esc(s.line):'')}　${dur(+s.dur||0)}${(i>0&&s.thru)?'　通し運賃に含む':(+s.fare?'　'+yen(+s.fare)+(n-1>i+1&&S.stops[i+1].thru?'（以降の通し区間を含む）':''):'')}\x3c/div>\x3c/div>`}
+  if(!last){const M=M_(s);h+=`\x3cdiv class="row seg">\x3cdiv class="tm">\x3c/div>\x3cdiv class="rail" style="--dw:${M.w}px;--dn:${lb(M)}">\x3c/div>\x3cdiv class="card sg">${s.mode==='other'?esc(s.line||M.n):M.n+(s.line?'　'+esc(s.line):'')}　${dur(+s.dur||0)}${(i>0&&s.thru)?'':(+s.fare?'　'+yen(+s.fare)+(n-1>i+1&&S.stops[i+1].thru?'（以降の通し区間を含む）':''):'')}\x3c/div>\x3c/div>`}
  });
  return h;
 }
